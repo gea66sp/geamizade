@@ -2,6 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { upload } from "@vercel/blob/client";
+import {
+  getBlogEditorSelection,
+  insertBlogInlineImage,
+  uploadBlogInlineImage,
+} from "@/src/lib/blogInlineImage";
 
 import { deleteMemberPost, submitMemberPost, updateMemberPost } from "../actions";
 
@@ -51,12 +56,15 @@ function createEmptyDraft(): PostDraft {
 export default function MyPostsManager({ initialPosts }: { initialPosts: MyPost[] }) {
   const editorRef = useRef<HTMLDivElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
+  const inlineImageInputRef = useRef<HTMLInputElement>(null);
+  const editorSelectionRef = useRef<Range | null>(null);
 
   const [posts, setPosts] = useState<MyPost[]>(initialPosts);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [draft, setDraft] = useState<PostDraft>(createEmptyDraft());
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingCover, setIsUploadingCover] = useState(false);
+  const [isUploadingInlineImage, setIsUploadingInlineImage] = useState(false);
   const [toast, setToast] = useState<ToastState>(null);
 
   useEffect(() => {
@@ -88,7 +96,7 @@ export default function MyPostsManager({ initialPosts }: { initialPosts: MyPost[
   };
 
   const closeForm = (force = false) => {
-    if (!force && (isSaving || isUploadingCover)) return;
+    if (!force && (isSaving || isUploadingCover || isUploadingInlineImage)) return;
     setIsFormOpen(false);
     setDraft(createEmptyDraft());
   };
@@ -96,6 +104,36 @@ export default function MyPostsManager({ initialPosts }: { initialPosts: MyPost[
   const updateEditorContent = () => {
     const html = editorRef.current?.innerHTML ?? INITIAL_CONTENT;
     setDraft((prev) => ({ ...prev, content: html }));
+  };
+
+  const saveEditorSelection = () => {
+    if (editorRef.current) {
+      editorSelectionRef.current = getBlogEditorSelection(editorRef.current);
+    }
+  };
+
+  const handleInlineImageInputChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setIsUploadingInlineImage(true);
+    try {
+      const imageUrl = await uploadBlogInlineImage(file);
+      if (!editorRef.current) throw new Error("O editor da publicação não está disponível.");
+      insertBlogInlineImage(editorRef.current, editorSelectionRef.current, imageUrl, file.name);
+      editorSelectionRef.current = null;
+      updateEditorContent();
+      setToast({ type: "success", message: "Imagem enviada e inserida no conteúdo." });
+    } catch (error) {
+      console.error("Erro no upload da imagem do conteúdo:", error);
+      setToast({
+        type: "error",
+        message: error instanceof Error ? error.message : "Falha ao enviar a imagem para o conteúdo.",
+      });
+    } finally {
+      setIsUploadingInlineImage(false);
+    }
   };
 
   const runEditorCommand = (command: string) => {
@@ -294,14 +332,14 @@ export default function MyPostsManager({ initialPosts }: { initialPosts: MyPost[
               <div className="flex gap-2">
                 <button
                   onClick={() => closeForm()}
-                  disabled={isSaving || isUploadingCover}
+                  disabled={isSaving || isUploadingCover || isUploadingInlineImage}
                   className="cursor-pointer px-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-gray-700 font-bold hover:bg-gray-100 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   Cancelar
                 </button>
                 <button
                   onClick={saveDraft}
-                  disabled={isSaving || isUploadingCover}
+                  disabled={isSaving || isUploadingCover || isUploadingInlineImage}
                   className="cursor-pointer px-5 py-2.5 rounded-xl bg-scout-green text-white font-bold hover:bg-scout-dark disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {isSaving ? (
@@ -374,8 +412,26 @@ export default function MyPostsManager({ initialPosts }: { initialPosts: MyPost[
                     <button onClick={() => runEditorCommand("italic")} className="toolbar-btn" title="Itálico" type="button">
                       <i className="fa-solid fa-italic"></i>
                     </button>
-                    <button onClick={() => runEditorCommand("insertImage")} className="toolbar-btn" title="Imagem URL" type="button">
-                      <i className="fa-regular fa-image"></i>
+                    <input
+                      ref={inlineImageInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={handleInlineImageInputChange}
+                    />
+                    <button
+                      onMouseDown={saveEditorSelection}
+                      onClick={() => inlineImageInputRef.current?.click()}
+                      disabled={isUploadingInlineImage}
+                      className="toolbar-btn disabled:opacity-60 disabled:cursor-not-allowed"
+                      title={isUploadingInlineImage ? "Enviando imagem..." : "Enviar imagem para o conteúdo"}
+                      type="button"
+                    >
+                      {isUploadingInlineImage ? (
+                        <i className="fa-solid fa-circle-notch fa-spin"></i>
+                      ) : (
+                        <i className="fa-regular fa-image"></i>
+                      )}
                     </button>
                   </div>
                   <div
