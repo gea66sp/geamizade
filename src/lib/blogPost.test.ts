@@ -42,8 +42,19 @@ describe("sanitizeRichHtml", () => {
   });
 
   it("remove handlers inline com aspas duplas e simples", () => {
-    expect(sanitizeRichHtml('<img src="x" onerror="alert(1)">')).not.toContain("onerror");
-    expect(sanitizeRichHtml("<img src='x' onclick='alert(1)'>")).not.toContain("onclick");
+    const doubleQuoted = sanitizeRichHtml('<img src="https://example.com/image.jpg" onerror="alert(1)">');
+    const singleQuoted = sanitizeRichHtml("<img src='https://example.com/image.jpg' onclick='alert(1)'>");
+    expect(doubleQuoted).toContain('<img src="https://example.com/image.jpg"');
+    expect(doubleQuoted).not.toContain("onerror");
+    expect(singleQuoted).toContain('<img src="https://example.com/image.jpg"');
+    expect(singleQuoted).not.toContain("onclick");
+  });
+
+  it("preserva imagens remotas seguras e remove esquemas perigosos", () => {
+    expect(sanitizeRichHtml('<p>Texto</p><img src="https://example.com/image.jpg" alt="Notícia">')).toBe(
+      '<p>Texto</p><img src="https://example.com/image.jpg" alt="Notícia" />',
+    );
+    expect(sanitizeRichHtml('<img src="javascript:alert(1)" alt="x">')).not.toContain("javascript:");
   });
 
   it("neutraliza URLs javascript:", () => {

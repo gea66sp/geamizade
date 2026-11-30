@@ -2,7 +2,7 @@
 // membro/blog/actions.ts. Não pode viver num arquivo "use server" porque
 // esses arquivos só podem exportar Server Actions (funções async), e
 // toSlug/stripHtml/sanitizeRichHtml são funções síncronas.
-import prisma from "@/src/lib/prisma";
+import prisma from "./prisma";
 import sanitizeHtml from "sanitize-html";
 
 export function toSlug(value: string): string {
@@ -23,13 +23,15 @@ export function stripHtml(value: string): string {
 
 export function sanitizeRichHtml(html: string): string {
   return sanitizeHtml(html, {
-    allowedTags: ["a", "blockquote", "br", "code", "em", "h2", "h3", "h4", "li", "ol", "p", "pre", "strong", "ul"],
+    allowedTags: ["a", "blockquote", "br", "code", "em", "h2", "h3", "h4", "img", "li", "ol", "p", "pre", "strong", "ul"],
     allowedAttributes: {
       a: ["href", "target", "rel"],
+      img: ["src", "alt", "title", "width", "height"],
     },
     allowedSchemes: ["http", "https", "mailto"],
     allowedSchemesByTag: {
       a: ["http", "https", "mailto"],
+      img: ["http", "https"],
     },
     allowProtocolRelative: false,
     disallowedTagsMode: "discard",
